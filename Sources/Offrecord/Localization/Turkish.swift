@@ -13,6 +13,8 @@ enum Translations {
         "Couldn't switch the screen recording: %@": "Ekran kaydı değiştirilemedi: %@",
         "Screen recording switched to %@": "Ekran kaydı değişti: %@",
         "Change screen": "Paylaşımı değiştir",
+        "Turn on Apple Intelligence for better notes in %@.": "%@ notlarının daha iyi olması için Apple Intelligence'ı açın.",
+        "Open Apple Intelligence settings": "Apple Intelligence ayarlarını aç",
         "Change screen…": "Paylaşımı değiştir…",
         "Record another display or window from now on": "Bundan sonra başka bir ekranı ya da pencereyi kaydet",
         "Couldn't finish the screen recording: %@. Whatever was recorded is kept in the session folder.": "Ekran kaydı tamamlanamadı: %@. Kaydedilen her şey kayıt klasöründe duruyor.",

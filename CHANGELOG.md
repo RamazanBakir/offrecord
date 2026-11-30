@@ -27,6 +27,16 @@ All notable changes to Offrecord are documented here. The format follows
 - **Transcribe again** menu on every recording: detect the language or pick one, to
   fix recordings made in the wrong language. Speaker labels are kept for calls.
 
+- Settings shows the notes engine per language and, when Apple Intelligence is off
+  but supports a language you record in, a shortcut to turn it on.
+
+### Changed
+
+- Better notes without Apple Intelligence (always the case for Turkish): filler words
+  and stammered repeats ("uh", "we, we, we") are left out, broken-off sentences are
+  skipped, to-dos need a concrete commitment ("I'll send…", "we need to update…")
+  instead of any "we will", and decisions need wording like "we decided".
+
 ### Fixed
 
 - Meetings in English were transcribed with the Turkish model (and vice versa) when

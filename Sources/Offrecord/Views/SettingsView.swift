@@ -68,10 +68,19 @@ struct SettingsView: View {
                 }
             }
             Section(L("Notes")) {
-                LabeledContent(L("Engine"), value: NoteGenerator.engineDescription(for: model.speechLanguage.candidates[0]))
+                LabeledContent(L("Engine"), value: engineSummary)
                 Text(L("If Apple Intelligence is on and supports the language, it writes the notes on-device. Otherwise local rule-based extraction is used. No data leaves this Mac."))
                     .font(.caption)
                     .foregroundStyle(.secondary)
+                let unlockable = AppleIntelligenceNotes.languagesUnlockedByTurningOn(model.speechLanguage.candidates)
+                if !unlockable.isEmpty {
+                    HStack {
+                        Text(L("Turn on Apple Intelligence for better notes in %@.", unlockable.map(languageName).joined(separator: ", ")))
+                            .font(.caption)
+                        Spacer()
+                        Button(L("Open Apple Intelligence settings")) { NSWorkspace.shared.open(AppleIntelligenceNotes.settingsURL) }
+                    }
+                }
             }
             Section(L("Permissions")) {
                 Button(L("Open Screen & System Audio Recording settings")) { SystemAudioCapture.openPrivacySettings() }
@@ -107,6 +116,17 @@ struct SettingsView: View {
         case .available(let version): Text(L("Version %@ is available.", version)).foregroundStyle(.tint)
         case .failed: Text(L("Couldn't reach GitHub. Try again later.")).foregroundStyle(.secondary)
         }
+    }
+
+    /// The notes engine for each language recordings may be in.
+    private var engineSummary: String {
+        let candidates = model.speechLanguage.candidates
+        guard candidates.count > 1 else { return NoteGenerator.engineDescription(for: candidates[0]) }
+        return candidates.map { "\(languageName($0)): \(NoteGenerator.engineDescription(for: $0))" }.joined(separator: " · ")
+    }
+
+    private func languageName(_ locale: Locale) -> String {
+        AppLanguage.current.locale.localizedString(forLanguageCode: locale.language.languageCode?.identifier ?? "") ?? locale.identifier
     }
 
     private func chooseFolder() {

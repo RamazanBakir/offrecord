@@ -78,6 +78,37 @@ enum TranscriptCleanupTest {
         let inSpeech = TranscriptionChunk(text: "Hi", range: range(2.2, 2.8), isFinal: true)
         check(inSpeech.trimmingLeadingSilence(using: activity).range.start.seconds == inSpeech.range.start.seconds, "result inside speech unchanged")
 
+        print("== Notes: spoken text")
+        let en = Locale(identifier: "en_US")
+        check(Disfluency.tidy("Uh, we, we, we will send the, the report.", locale: en) == "We will send the report.", "fillers and stammers removed")
+        check(Disfluency.tidy("The, the clear, the clear picture is here.", locale: en) == "The clear picture is here.", "repeated phrase collapsed")
+        check(Disfluency.tidy("Um...", locale: en).isEmpty, "filler-only sentence dropped")
+        check(Disfluency.isFragment("and how we will proceed the,", locale: en), "broken-off sentence detected")
+        check(!Disfluency.isFragment("I will send it tomorrow.", locale: en), "complete sentence kept")
+
+        print("== Notes: tasks and decisions")
+        let call = [
+            line(.others, 0, 3, "I will send you the invoice by Friday."),
+            line(.me, 4, 6, "Uh, I'll, I'll check the logs."),
+            line(.others, 7, 9, "We will not have a language problem."),
+            line(.others, 10, 12, "That's why I want to speak to you next week."),
+            line(.others, 13, 15, "We will talk about boxes."),
+            line(.others, 16, 18, "It requires some degree of decision making."),
+            line(.others, 19, 21, "We decided to ship on Monday."),
+            line(.others, 22, 24, "I will show you the dashboard."),
+        ]
+        let notes = HeuristicNotes.generate(transcript: call, manualNotes: [], locale: en)
+        check(notes.actionItems == ["Them: I will send you the invoice by Friday.", "Me: I'll check the logs."], "only real commitments are tasks (\(notes.actionItems))")
+        check(notes.decisions == ["We decided to ship on Monday."], "only stated decisions (\(notes.decisions))")
+        let tr = Locale(identifier: "tr_TR")
+        let turkish = HeuristicNotes.generate(transcript: [
+            line(.room, 0, 3, "Ahmet test sonuçlarını cuma gününe kadar paylaşacak."),
+            line(.room, 4, 6, "Kararımız şu sürüm pazartesi yayınlanacak."),
+            line(.room, 7, 9, "Bunu yapmayacağız."),
+        ], manualNotes: [], locale: tr)
+        check(turkish.actionItems == ["Ahmet test sonuçlarını cuma gününe kadar paylaşacak."], "Turkish task kept, negative and decision not listed as tasks (\(turkish.actionItems))")
+        check(turkish.decisions == ["Kararımız şu sürüm pazartesi yayınlanacak."], "Turkish decision (\(turkish.decisions))")
+
         print("== Language decision")
         func score(_ confidence: Double, _ characters: Int) -> LanguageScore {
             var score = LanguageScore()

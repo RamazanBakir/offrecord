@@ -75,6 +75,9 @@ enum Entry {
                 exit(0)
             }
             RunLoop.main.run()
+        } else if let index = args.firstIndex(of: "--notes-test"), args.count > index + 1 {
+            NotesTest.run(folder: URL(filePath: args[index + 1]))
+            exit(0)
         } else if let index = args.firstIndex(of: "--delete-test"), args.count > index + 1 {
             let url = URL(filePath: args[index + 1])
             MainActor.assumeIsolated { Snapshot.deleteTest(outputDirectory: url) }

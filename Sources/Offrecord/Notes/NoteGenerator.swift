@@ -52,6 +52,17 @@ enum AppleIntelligenceNotes {
         return model.supportsLocale(locale)
     }
 
+    /// Languages from `locales` that Apple Intelligence would write notes for if the
+    /// user turned it on (empty when it is on already, or this Mac can't run it).
+    static func languagesUnlockedByTurningOn(_ locales: [Locale]) -> [Locale] {
+        let model = SystemLanguageModel.default
+        guard case .unavailable(.appleIntelligenceNotEnabled) = model.availability else { return [] }
+        return locales.filter(model.supportsLocale)
+    }
+
+    /// System Settings › Apple Intelligence & Siri.
+    static let settingsURL = URL(string: "x-apple.systempreferences:com.apple.Siri-Settings.extension")!
+
     static func generate(transcript: String, manualNotes: [ManualNote]) async throws -> GeneratedNotes {
         let instructions = """
         You write concise, factual meeting notes. Always answer in the same language as the transcript. \
@@ -94,46 +105,74 @@ enum AppleIntelligenceNotes {
 // MARK: - Rule-based fallback
 
 enum HeuristicNotes {
+    private struct Sentence {
+        var speaker: Speaker
+        /// Without fillers and stammered repeats.
+        var text: String
+        /// False when the speaker broke off mid-sentence.
+        var isComplete: Bool
+    }
+
     static func generate(transcript: [TranscriptSegment], manualNotes: [ManualNote], locale: Locale) -> GeneratedNotes {
         let sentences = transcript.flatMap { segment in
-            splitSentences(segment.text).map { (speaker: segment.speaker, text: $0) }
+            splitSentences(segment.text).compactMap { raw -> Sentence? in
+                let text = Disfluency.tidy(raw, locale: locale)
+                guard Disfluency.wordCount(text) >= 3 else { return nil }
+                return Sentence(speaker: segment.speaker, text: text, isComplete: !Disfluency.isFragment(text, locale: locale))
+            }
         }
+        let complete = sentences.filter(\.isComplete)
+        let decisions = Set(complete.map(\.text).filter { matches($0, Patterns.decision, locale: locale) })
         let texts = sentences.map(\.text)
         let frequencies = wordFrequencies(texts, locale: locale)
         let nouns = nouns(in: texts.joined(separator: " "), locale: locale)
 
         return GeneratedNotes(
-            summary: summary(texts, frequencies: frequencies, locale: locale),
+            summary: summary(complete.map(\.text), frequencies: frequencies, locale: locale),
             keyPoints: topTerms(frequencies, nouns: nouns).map { $0.capitalized(with: locale) },
-            decisions: unique(texts.filter { matches($0, Patterns.decision, locale: locale) }),
-            actionItems: unique(sentences.filter { isTask($0.text, locale: locale) && !$0.text.hasSuffix("?") }.map {
+            decisions: unique(complete.map(\.text).filter(decisions.contains), limit: 10),
+            // A decision is listed once, under decisions.
+            actionItems: unique(complete.filter { !decisions.contains($0.text) && isTask($0.text, locale: locale) && !$0.text.hasSuffix("?") }.map {
                 $0.speaker == .room ? $0.text : "\($0.speaker.label): \($0.text)"
-            }),
-            questions: unique(texts.filter { $0.hasSuffix("?") && $0.split(separator: " ").count >= 3 }),
+            }, limit: 15),
+            questions: unique(complete.map(\.text).filter { $0.hasSuffix("?") && Disfluency.wordCount($0) >= 4 }, limit: 10),
             engine: L("On-device rules"),
             createdAt: .now
         )
     }
 
     private enum Patterns {
-        static let action = [
-            // Turkish
+        /// Explicit task wording, in any language.
+        static let taskMarkers = [
+            "action item", "follow up", "follow-up", "deadline", "due date", "by monday", "by tuesday", "by wednesday",
+            "by thursday", "by friday", "by tomorrow", "by the end of", "to-do", "todo",
+            "aksiyon", "son tarih", "teslim", "yarına kadar", "cumaya kadar", "pazartesiye kadar", "ay sonuna", "haftaya",
+        ]
+        static let turkishAction = [
             "yapacağım", "yapacağız", "yapalım", "yapılacak", "yapılması", "göndereceğim", "gönderirim", "gönderelim",
             "hazırlayacağım", "hazırlarım", "hazırlayalım", "ileteceğim", "iletirim", "bakacağım", "bakarım", "bakalım",
             "halledeceğim", "hallederim", "ayarlayacağım", "ayarlarım", "takip edeceğim", "takip ederim", "kontrol edeceğim",
             "dönüş yapacağım", "dönerim", "paylaşacağım", "paylaşırım", "yazacağım", "yazarım", "arayacağım", "ararım",
-            "gerekiyor", "lazım", "yapmamız", "son tarih", "teslim", "yarına kadar", "haftaya", "cumaya kadar",
-            "pazartesiye kadar", "ay sonuna", "aksiyon",
-            // English
-            "i'll", "i will", "we'll", "we will", "will send", "need to", "needs to", "have to", "action item",
-            "follow up", "follow-up", "deadline", "due ", "by monday", "by friday", "by tomorrow", "next week", "to do", "todo",
+            "gerekiyor", "lazım", "yapmamız",
         ]
+        /// Wording that states a decision was made (not just the word "decision").
         static let decision = [
-            "karar", "anlaştık", "kesinleşti", "onaylandı", "onayladık", "netleşti", "böyle yapıyoruz", "öyle yapalım",
-            "bununla gidelim", "uzlaştık",
-            "decided", "decision", "agreed", "we'll go with", "let's go with", "approved", "final answer",
+            "karar verdik", "karar aldık", "karara vardık", "kararımız", "kararı verdik", "karar şu", "anlaştık",
+            "kesinleşti", "onaylandı", "onayladık", "netleşti", "böyle yapıyoruz", "öyle yapalım", "bununla gidelim", "uzlaştık",
+            "decided", "we agreed", "agreed to", "agreed on", "agreed that", "we'll go with", "let's go with", "we will go with",
+            "approved", "final decision", "the decision is",
         ]
     }
+
+    /// Someone committing to do something: "I'll send", "Ali will check the logs",
+    /// "we need to update", "you should review". Plans without a concrete action
+    /// ("we will talk", "we will have a problem") do not count.
+    private static let englishCommitment = try! NSRegularExpression(
+        pattern: "\\b(i|we|you|he|she|they|\\p{L}+)(?:'ll| will| shall| am going to|'m going to| are going to|'re going to| is going to|'s going to| need to| needs to| have to| has to| should| must)\\s+(?:\\p{L}+\\s+){0,2}?(send|share|check|prepare|fix|update|create|write|review|call|email|mail|text|message|schedule|set|test|deploy|release|finish|complete|deliver|plan|arrange|contact|ask|follow|provide|book|move|add|remove|merge|document|investigate|confirm|organize|organise|install|configure|migrate|upload|implement|build|draft|submit|approve|buy|order|invite|forward|assign|close|resolve|handle|clean|solve|train|research|compare|estimate|analyze|analyse|report|publish|sign|pay|invoice|renew|cancel|upgrade|restore|monitor|debug|refactor|translate|record|meet|look into|reach out|get back|take care|work on)\\b",
+        options: [.caseInsensitive]
+    )
+    private static let englishNegation = try! NSRegularExpression(pattern: "\\b(not|never|no need)\\b|n't\\b", options: [.caseInsensitive])
+    private static let turkishNegation = try! NSRegularExpression(pattern: "\\p{L}+(mayacak|meyecek|mayacağ|meyeceğ|mamalı|memeli)|gerek yok|lazım değil", options: [.caseInsensitive])
 
     /// Turkish future / obligation verb forms ("düzeltecek", "göndereceğim", "yapmalıyız").
     private static let turkishTaskVerb = try! NSRegularExpression(
@@ -159,12 +198,18 @@ enum HeuristicNotes {
     }
 
     private static func isTask(_ sentence: String, locale: Locale) -> Bool {
-        if matches(sentence, Patterns.action, locale: locale) { return true }
         let lower = fold(sentence, locale)
-        if meetingVerbs.contains(where: { lower.contains($0) }) { return false }
         let range = NSRange(lower.startIndex..., in: lower)
-        let matches = turkishTaskVerb.matches(in: lower, range: range).compactMap { Range($0.range, in: lower).map { String(lower[$0]) } }
-        return matches.contains { !eventVerbs.contains($0) }
+        if Patterns.taskMarkers.contains(where: { lower.contains($0) }) { return true }
+        guard locale.language.languageCode?.identifier == "tr" else {
+            return englishNegation.firstMatch(in: lower, range: range) == nil
+                && englishCommitment.firstMatch(in: lower, range: range) != nil
+        }
+        if turkishNegation.firstMatch(in: lower, range: range) != nil { return false }
+        if Patterns.turkishAction.contains(where: { lower.contains($0) }) { return true }
+        if meetingVerbs.contains(where: { lower.contains($0) }) { return false }
+        let verbs = turkishTaskVerb.matches(in: lower, range: range).compactMap { Range($0.range, in: lower).map { String(lower[$0]) } }
+        return verbs.contains { !eventVerbs.contains($0) }
     }
 
     private static func splitSentences(_ text: String) -> [String] {
@@ -193,7 +238,8 @@ enum HeuristicNotes {
 
     /// Extractive summary: highest-scoring sentences, kept in original order.
     private static func summary(_ sentences: [String], frequencies: [String: Int], locale: Locale) -> [String] {
-        let candidates = sentences.enumerated().filter { $0.element.split(separator: " ").count >= 6 && !$0.element.hasSuffix("?") }
+        // Long rambling sentences read badly in a summary.
+        let candidates = sentences.enumerated().filter { (8...35).contains(Disfluency.wordCount($0.element)) && !$0.element.hasSuffix("?") }
         guard !candidates.isEmpty else { return Array(sentences.prefix(3)) }
         let scored = candidates.map { item -> (Int, String, Double) in
             let ws = words(item.element, locale: locale)
@@ -235,9 +281,9 @@ enum HeuristicNotes {
         return (withNouns.count >= 3 ? withNouns : ranked).prefix(8).map(\.display)
     }
 
-    private static func unique(_ items: [String]) -> [String] {
+    private static func unique(_ items: [String], limit: Int) -> [String] {
         var seen = Set<String>()
-        return items.filter { seen.insert($0.lowercased()).inserted }.prefix(25).map { $0 }
+        return items.filter { seen.insert($0.lowercased()).inserted }.prefix(limit).map { $0 }
     }
 
     private static let stopWords: Set<String> = [
