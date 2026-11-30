@@ -109,6 +109,20 @@ enum TranscriptCleanupTest {
         check(turkish.actionItems == ["Ahmet test sonuçlarını cuma gününe kadar paylaşacak."], "Turkish task kept, negative and decision not listed as tasks (\(turkish.actionItems))")
         check(turkish.decisions == ["Kararımız şu sürüm pazartesi yayınlanacak."], "Turkish decision (\(turkish.decisions))")
 
+        print("== Transcript corrections")
+        let lines = [line(.me, 0, 1, "Helo"), line(.others, 2, 3, "Fine."), line(.others, 4, 5, "Bye.")]
+        let fixed = TranscriptEdit.text(lines[0].id, "  Hello ").applied(to: lines)
+        check(fixed[0].text == "Hello" && fixed[0].start == 0 && fixed.count == 3, "text corrected, timing kept")
+        check(TranscriptEdit.speaker(lines[1].id, .me).applied(to: lines)[1].speaker == .me, "speaker changed")
+        check(TranscriptEdit.text(lines[2].id, " ").applied(to: lines).map(\.text) == ["Helo", "Fine."], "emptied line removed")
+        check(TranscriptEdit.delete(lines[1].id).applied(to: lines).count == 2, "line deleted")
+        var rewritten = GeneratedNotes(summary: [], keyPoints: [], decisions: [], actionItems: ["Send deck", "Book room"],
+                                       questions: [], engine: "", createdAt: .now)
+        let old = GeneratedNotes(summary: [], keyPoints: [], decisions: [], actionItems: ["Send deck", "Call Ali"],
+                                 questions: [], engine: "", createdAt: .now, completedActions: ["Send deck", "Call Ali"])
+        rewritten.keepCompletedActions(from: old)
+        check(rewritten.completedActions == ["Send deck"], "ticks kept for to-dos still listed")
+
         print("== Language decision")
         func score(_ confidence: Double, _ characters: Int) -> LanguageScore {
             var score = LanguageScore()

@@ -135,6 +135,12 @@ struct GeneratedNotes: Codable, Hashable, Sendable {
 
     func isDone(_ item: String) -> Bool { completedActions?.contains(item) == true }
 
+    /// Keeps the ticks of to-dos that are still listed after the notes are rewritten.
+    mutating func keepCompletedActions(from previous: GeneratedNotes?) {
+        let kept = previous?.completedActions?.filter(actionItems.contains) ?? []
+        completedActions = kept.isEmpty ? nil : kept
+    }
+
     var isEmpty: Bool {
         summary.isEmpty && keyPoints.isEmpty && decisions.isEmpty && actionItems.isEmpty && questions.isEmpty
     }

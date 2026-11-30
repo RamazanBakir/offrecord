@@ -16,6 +16,7 @@ struct SessionDetailView: View {
     @State private var showTranscript = false
     @State private var copied = false
     @State private var locales: [Locale] = []
+    @State private var editing: TranscriptSegment?
 
     var body: some View {
         ScrollView {
@@ -55,6 +56,13 @@ struct SessionDetailView: View {
                 if record.hasAudio || record.hasScreen {
                     retranscribeMenu
                 }
+                if !transcript.isEmpty {
+                    Button(action: rewriteNotes) {
+                        Label(L("Rewrite notes"), systemImage: "sparkles")
+                    }
+                    .help(L("Write the notes again from the transcript, e.g. after correcting it"))
+                    .disabled(busy != nil)
+                }
                 if record.hasScreen {
                     Button {
                         NSWorkspace.shared.open(record.screenURL)
@@ -89,6 +97,9 @@ struct SessionDetailView: View {
             locales = await TranscriberModule.availableLocales()
         }
         .onDisappear { player.stop() }
+        .sheet(item: $editing) { segment in
+            LineEditor(text: segment.text) { apply(.text(segment.id, $0)) }
+        }
     }
 
     /// Transcribe the recording again, detecting the language or in a chosen one.
@@ -199,6 +210,7 @@ struct SessionDetailView: View {
                     LazyVStack(alignment: .leading, spacing: 14) {
                         ForEach(transcript) { segment in
                             SegmentRow(segment: segment, label: currentMeta.label(for: segment.speaker)) { player.seek(to: segment.start) }
+                                .contextMenu { lineMenu(for: segment) }
                         }
                     }
                     .padding(.top, 12)
@@ -212,7 +224,52 @@ struct SessionDetailView: View {
         }
     }
 
+    /// Corrections for one transcript line (right-click).
+    @ViewBuilder
+    private func lineMenu(for segment: TranscriptSegment) -> some View {
+        Button(L("Edit text…")) { editing = segment }
+        if segment.speaker != .room {
+            Menu(L("Speaker")) {
+                ForEach([Speaker.me, .others], id: \.self) { speaker in
+                    Button(currentMeta.label(for: speaker)) { apply(.speaker(segment.id, speaker)) }
+                        .disabled(segment.speaker == speaker)
+                }
+            }
+        }
+        Divider()
+        Button(L("Delete line"), role: .destructive) { apply(.delete(segment.id)) }
+    }
+
     // MARK: Actions
+
+    /// Saves a transcript correction. The notes stay as they are until rewritten.
+    private func apply(_ edit: TranscriptEdit) {
+        let edited = edit.applied(to: transcript)
+        do {
+            try model.store.save(transcript: edited, in: record)
+            transcript = edited
+            model.store.writeMarkdown(for: record)
+        } catch {
+            model.recorder.errorMessage = error.localizedDescription
+        }
+    }
+
+    private func rewriteNotes() {
+        busy = L("Writing notes…")
+        Task {
+            let locale = Locale(identifier: currentMeta.localeIdentifier)
+            var generated = await NoteGenerator.generate(transcript: transcript, manualNotes: manualNotes, locale: locale)
+            generated.keepCompletedActions(from: notes)
+            do {
+                try model.store.save(notes: generated, in: record)
+                model.store.writeMarkdown(for: record)
+                notes = generated
+            } catch {
+                model.recorder.errorMessage = error.localizedDescription
+            }
+            busy = nil
+        }
+    }
 
     /// Latest metadata from the store (rename / speaker name edits).
     private var currentMeta: SessionMeta { model.store.record(id: record.id)?.meta ?? record.meta }
@@ -292,7 +349,8 @@ struct SessionDetailView: View {
                 try model.store.save(transcript: segments, in: record)
                 transcript = segments
                 busy = L("Writing notes…")
-                let generated = await NoteGenerator.generate(transcript: segments, manualNotes: manualNotes, locale: result.locale)
+                var generated = await NoteGenerator.generate(transcript: segments, manualNotes: manualNotes, locale: result.locale)
+                generated.keepCompletedActions(from: notes)
                 try model.store.save(notes: generated, in: record)
                 model.store.writeMarkdown(for: record)
                 notes = generated
@@ -301,6 +359,39 @@ struct SessionDetailView: View {
             }
             busy = nil
         }
+    }
+}
+
+/// Sheet for correcting the text of one transcript line.
+private struct LineEditor: View {
+    @State var text: String
+    let onSave: (String) -> Void
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text(L("Edit line")).font(.headline)
+            TextEditor(text: $text)
+                .font(.body)
+                .frame(minWidth: 420, minHeight: 120)
+                .scrollContentBackground(.hidden)
+                .padding(6)
+                .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 6))
+            Text(L("Leave it empty to delete the line."))
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            HStack {
+                Spacer()
+                Button(L("Cancel"), role: .cancel) { dismiss() }
+                    .keyboardShortcut(.cancelAction)
+                Button(L("Save")) {
+                    onSave(text)
+                    dismiss()
+                }
+                .keyboardShortcut(.defaultAction)
+            }
+        }
+        .padding(20)
     }
 }
 

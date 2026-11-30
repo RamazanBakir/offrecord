@@ -27,6 +27,9 @@ All notable changes to Offrecord are documented here. The format follows
 - **Transcribe again** menu on every recording: detect the language or pick one, to
   fix recordings made in the wrong language. Speaker labels are kept for calls.
 
+- Correct a transcript: right-click a line to edit its text, change its speaker or
+  delete it. **Rewrite notes** writes the notes again from the corrected transcript
+  (also handy for older recordings); ticked to-dos stay ticked.
 - Settings shows the notes engine per language and, when Apple Intelligence is off
   but supports a language you record in, a shortcut to turn it on.
 
