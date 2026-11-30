@@ -178,6 +178,9 @@ audio as `audio.m4a`. To record another display or window mid-meeting, press
 **Change screen** (also in the File menu); the video continues with the new choice,
 fitted into the same frame, and the audio is not interrupted.
 
+Screen recordings come with `screen.srt` captions (IINA and VLC load them on their
+own); **Export subtitles** saves `.srt` / `.vtt` for any recording.
+
 Right-click a transcript line to correct its text or speaker, then press
 **Rewrite notes** to update the notes. You can also transcribe an existing audio or
 video file with ⌘O.

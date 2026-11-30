@@ -1,5 +1,6 @@
 import AVFoundation
 import SwiftUI
+import UniformTypeIdentifiers
 
 /// A finished session on one scrolling page.
 struct SessionDetailView: View {
@@ -57,6 +58,13 @@ struct SessionDetailView: View {
                     retranscribeMenu
                 }
                 if !transcript.isEmpty {
+                    Menu {
+                        Button(L("SubRip (.srt)")) { exportSubtitles(.srt) }
+                        Button(L("WebVTT (.vtt)")) { exportSubtitles(.vtt) }
+                    } label: {
+                        Label(L("Export subtitles"), systemImage: "captions.bubble")
+                    }
+                    .help(L("Save the transcript as subtitles for video players and editors"))
                     Button(action: rewriteNotes) {
                         Label(L("Rewrite notes"), systemImage: "sparkles")
                     }
@@ -248,7 +256,20 @@ struct SessionDetailView: View {
         do {
             try model.store.save(transcript: edited, in: record)
             transcript = edited
-            model.store.writeMarkdown(for: record)
+            model.store.writeDerivedFiles(for: record)
+        } catch {
+            model.recorder.errorMessage = error.localizedDescription
+        }
+    }
+
+    private func exportSubtitles(_ format: SubtitleRenderer.Format) {
+        let panel = NSSavePanel()
+        let safeTitle = currentMeta.title.replacingOccurrences(of: "/", with: "-").replacingOccurrences(of: ":", with: ".")
+        panel.nameFieldStringValue = "\(safeTitle).\(format.fileExtension)"
+        panel.allowedContentTypes = [UTType(filenameExtension: format.fileExtension) ?? .plainText]
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        do {
+            try SubtitleRenderer.render(transcript, meta: currentMeta, format: format).write(to: url, atomically: true, encoding: .utf8)
         } catch {
             model.recorder.errorMessage = error.localizedDescription
         }
@@ -262,7 +283,7 @@ struct SessionDetailView: View {
             generated.keepCompletedActions(from: notes)
             do {
                 try model.store.save(notes: generated, in: record)
-                model.store.writeMarkdown(for: record)
+                model.store.writeDerivedFiles(for: record)
                 notes = generated
             } catch {
                 model.recorder.errorMessage = error.localizedDescription
@@ -279,7 +300,7 @@ struct SessionDetailView: View {
         let trimmed = othersName.trimmingCharacters(in: .whitespaces)
         meta.othersName = trimmed.isEmpty ? nil : trimmed
         try? model.store.save(meta: meta, in: record)
-        model.store.writeMarkdown(for: record)
+        model.store.writeDerivedFiles(for: record)
     }
 
     private var markdown: String {
@@ -301,7 +322,7 @@ struct SessionDetailView: View {
         var meta = currentMeta
         meta.title = trimmed
         try? model.store.save(meta: meta, in: record)
-        if let updated = model.store.record(id: record.id) { model.store.writeMarkdown(for: updated) }
+        if let updated = model.store.record(id: record.id) { model.store.writeDerivedFiles(for: updated) }
     }
 
     private func copyNotes() {
@@ -352,7 +373,7 @@ struct SessionDetailView: View {
                 var generated = await NoteGenerator.generate(transcript: segments, manualNotes: manualNotes, locale: result.locale)
                 generated.keepCompletedActions(from: notes)
                 try model.store.save(notes: generated, in: record)
-                model.store.writeMarkdown(for: record)
+                model.store.writeDerivedFiles(for: record)
                 notes = generated
             } catch {
                 model.recorder.errorMessage = error.localizedDescription

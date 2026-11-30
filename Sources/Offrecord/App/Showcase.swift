@@ -64,7 +64,7 @@ enum Showcase {
         Task { notes = await NoteGenerator.generate(transcript: segments, manualNotes: manualNotes, locale: Locale(identifier: "en_US")) }
         while notes == nil { RunLoop.main.run(until: Date().addingTimeInterval(0.05)) }
         if let notes { try? AppModel.shared.store.save(notes: notes, in: record) }
-        AppModel.shared.store.writeMarkdown(for: record)
+        AppModel.shared.store.writeDerivedFiles(for: record)
         return meta.id
     }
 

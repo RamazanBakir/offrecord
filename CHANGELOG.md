@@ -30,6 +30,9 @@ All notable changes to Offrecord are documented here. The format follows
 - Correct a transcript: right-click a line to edit its text, change its speaker or
   delete it. **Rewrite notes** writes the notes again from the corrected transcript
   (also handy for older recordings); ticked to-dos stay ticked.
+- Subtitles: screen recordings get `screen.srt` next to `screen.mov` (IINA and VLC
+  show it automatically), and **Export subtitles** saves any transcript as `.srt` or
+  `.vtt` for video players and editors.
 - Settings shows the notes engine per language and, when Apple Intelligence is off
   but supports a language you record in, a shortcut to turn it on.
 

@@ -98,7 +98,7 @@ final class SessionStore {
         if done.contains(item) { done.remove(item) } else { done.insert(item) }
         notes.completedActions = Array(done)
         try? save(notes: notes, in: record)
-        writeMarkdown(for: record)
+        writeDerivedFiles(for: record)
         actionsVersion += 1
     }
 
@@ -164,16 +164,25 @@ final class SessionStore {
         return notes
     }
 
-    /// Re-renders notes.md from everything stored for the session.
-    func writeMarkdown(for record: SessionRecord) {
+    /// Re-renders the files made from the stored data: notes.md, and screen.srt next
+    /// to a screen recording.
+    func writeDerivedFiles(for record: SessionRecord) {
         let record = self.record(id: record.id) ?? record
+        let transcript = transcript(for: record)
         let markdown = MarkdownRenderer.render(
             meta: record.meta,
             notes: notes(for: record),
             manualNotes: manualNotes(for: record),
-            transcript: transcript(for: record)
+            transcript: transcript
         )
         try? markdown.write(to: record.markdownURL, atomically: true, encoding: .utf8)
+
+        let subtitles = record.folder.appending(path: SessionFiles.screenSubtitles)
+        if record.hasScreen, !transcript.isEmpty {
+            try? SubtitleRenderer.render(transcript, meta: record.meta, format: .srt).write(to: subtitles, atomically: true, encoding: .utf8)
+        } else {
+            try? FileManager.default.removeItem(at: subtitles)
+        }
     }
 
     /// Moves the session folder to the Trash (recoverable).

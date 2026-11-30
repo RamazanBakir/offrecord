@@ -123,6 +123,15 @@ enum TranscriptCleanupTest {
         rewritten.keepCompletedActions(from: old)
         check(rewritten.completedActions == ["Send deck"], "ticks kept for to-dos still listed")
 
+        print("== Subtitles")
+        let meta = SessionMeta(id: UUID(), title: "t", kind: .call, startedAt: .now, duration: 70,
+                               options: SessionKind.call.defaultOptions, localeIdentifier: "en_US", othersName: "Ali")
+        let captions = [line(.others, 62.5, 63, "Hi."), line(.me, 1.25, 3.5, "Hello, can you hear me?")]
+        let srt = SubtitleRenderer.render(captions, meta: meta, format: .srt)
+        check(srt == "1\n00:00:01,250 --> 00:00:03,500\nMe: Hello, can you hear me?\n\n2\n00:01:02,500 --> 00:01:03,700\nAli: Hi.\n",
+              "SRT in time order, named speaker, short line kept readable")
+        check(SubtitleRenderer.render(captions, meta: meta, format: .vtt).hasPrefix("WEBVTT\n\n00:00:01.250 --> 00:00:03.500\nMe: "), "WebVTT header and timing")
+
         print("== Language decision")
         func score(_ confidence: Double, _ characters: Int) -> LanguageScore {
             var score = LanguageScore()

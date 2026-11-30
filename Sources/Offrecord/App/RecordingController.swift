@@ -374,7 +374,7 @@ final class RecordingController {
             transcript: segments, manualNotes: manualNotes, locale: Locale(identifier: meta.localeIdentifier)
         )
         try? store.save(notes: notes, in: record)
-        store.writeMarkdown(for: record)
+        store.writeDerivedFiles(for: record)
 
         lastFinishedID = meta.id
         await teardown(discard: false)

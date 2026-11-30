@@ -195,6 +195,8 @@ enum SessionFiles {
     static let micAudio = "mic.caf"
     static let systemAudio = "system.caf"
     static let screen = "screen.mov"
+    /// Captions for screen.mov; video players load a same-named .srt automatically.
+    static let screenSubtitles = "screen.srt"
     // Screen video is recorded in parts (pausing closes one) and assembled into screen.mov.
     static let screenParts = "screen-parts.json"
     static let screenPartPrefix = "screen-part-"

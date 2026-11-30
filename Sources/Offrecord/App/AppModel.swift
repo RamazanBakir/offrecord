@@ -101,7 +101,7 @@ final class AppModel {
                     transcript: transcript, manualNotes: store.manualNotes(for: record), locale: Locale(identifier: meta.localeIdentifier)
                 )
                 try? store.save(notes: notes, in: record)
-                store.writeMarkdown(for: record)
+                store.writeDerivedFiles(for: record)
             }
             store.reload()
         }
@@ -244,7 +244,7 @@ final class AppModel {
                 try store.save(transcript: result.segments, in: record)
                 let notes = await NoteGenerator.generate(transcript: result.segments, manualNotes: [], locale: result.locale)
                 try store.save(notes: notes, in: record)
-                store.writeMarkdown(for: record)
+                store.writeDerivedFiles(for: record)
                 store.reload()
                 selectedSessionID = meta.id
             } catch {
