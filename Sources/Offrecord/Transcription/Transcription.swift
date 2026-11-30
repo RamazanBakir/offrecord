@@ -251,7 +251,7 @@ final class LiveTranscriber: LiveTranscribing, @unchecked Sendable {
             do {
                 for try await chunk in results {
                     if activity.containsSound(in: chunk.range) {
-                        onChunk(speaker, chunk)
+                        onChunk(speaker, chunk.trimmingLeadingSilence(using: activity))
                     } else if chunk.isFinal {
                         // Made up from silence: an empty final still clears the live text.
                         onChunk(speaker, TranscriptionChunk(text: "", range: chunk.range, isFinal: true, locale: chunk.locale))
@@ -329,7 +329,7 @@ enum FileTranscriber {
         let collector = Task {
             var segments: [TranscriptSegment] = []
             for try await chunk in module.results() where chunk.isFinal && activity.containsSound(in: chunk.range) {
-                segments += SentenceBuilder.segments(from: chunk, speaker: speaker, locale: locale)
+                segments += SentenceBuilder.segments(from: chunk.trimmingLeadingSilence(using: activity), speaker: speaker, locale: locale)
             }
             return segments
         }

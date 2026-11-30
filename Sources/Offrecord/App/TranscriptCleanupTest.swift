@@ -69,6 +69,14 @@ enum TranscriptCleanupTest {
         check(activity.containsSound(in: range(0.5, 2.4)), "a result reaching into speech keeps it")
         check(activity.containsSound(in: range(4.5, 9)), "audio not seen yet counts as sound")
         check(activity.containsSound(in: .invalid), "unknown range kept")
+        var stretched = TranscriptionChunk(text: "Hi there", range: range(0.5, 2.6), isFinal: true)
+        stretched.words = [.init(text: "Hi", start: 0.5, end: 2.3), .init(text: "there", start: 2.3, end: 2.6)]
+        let trimmed = stretched.trimmingLeadingSilence(using: activity)
+        check(abs(trimmed.range.start.seconds - 2) < 0.01 && trimmed.words.first?.start.map { abs($0 - 2) < 0.01 } == true,
+              "first word moved past the silence before it (\(trimmed.range.start.seconds))")
+        check(trimmed.words.last?.start == 2.3, "later words keep their timing")
+        let inSpeech = TranscriptionChunk(text: "Hi", range: range(2.2, 2.8), isFinal: true)
+        check(inSpeech.trimmingLeadingSilence(using: activity).range.start.seconds == inSpeech.range.start.seconds, "result inside speech unchanged")
 
         print("== Language decision")
         func score(_ confidence: Double, _ characters: Int) -> LanguageScore {

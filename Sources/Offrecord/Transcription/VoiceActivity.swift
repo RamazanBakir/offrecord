@@ -49,6 +49,17 @@ final class VoiceActivity: @unchecked Sendable {
         }
     }
 
+    /// When sound starts within `range`; nil if it has none or reaches audio not seen yet.
+    func soundStart(in range: CMTimeRange) -> TimeInterval? {
+        guard range.isValid, range.start.isNumeric, range.end.isNumeric else { return nil }
+        let first = max(0, Int(range.start.seconds / Self.frameDuration))
+        let last = max(first, Int((range.end.seconds / Self.frameDuration).rounded(.up)) - 1)
+        return lock.withLock {
+            guard last < loud.count, let index = loud[first...last].firstIndex(of: true) else { return nil }
+            return Double(index) * Self.frameDuration
+        }
+    }
+
     /// The activity of a whole audio file.
     static func scan(_ url: URL) throws -> VoiceActivity {
         let activity = VoiceActivity()
@@ -60,5 +71,26 @@ final class VoiceActivity: @unchecked Sendable {
             activity.add(buffer)
         }
         return activity
+    }
+}
+
+extension TranscriptionChunk {
+    /// The same result starting where its sound starts. After a pause some models
+    /// stretch the first word back over the silence before it, so a line would show
+    /// up to several seconds early.
+    func trimmingLeadingSilence(using activity: VoiceActivity) -> TranscriptionChunk {
+        guard isFinal, let soundStart = activity.soundStart(in: range),
+              soundStart > range.start.seconds + VoiceActivity.frameDuration
+        else { return self }
+        var chunk = self
+        chunk.range = CMTimeRange(start: CMTime(seconds: soundStart, preferredTimescale: 600), end: range.end)
+        chunk.words = words.map { word in
+            var word = word
+            if let start = word.start, start < soundStart, (word.end ?? .infinity) > soundStart {
+                word.start = soundStart
+            }
+            return word
+        }
+        return chunk
     }
 }

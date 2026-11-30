@@ -40,6 +40,9 @@ All notable changes to Offrecord are documented here. The format follows
 - Words appeared in the transcript while nobody was speaking: with silent audio the
   speech models sometimes make up a word ("Evet.", "I."). Results over silent audio
   are now dropped, live and when transcribing a file.
+- After a pause, English lines could show up to several seconds early: the model
+  stretched the first word over the silence before it. Lines now start where the
+  sound starts.
 - Recording silently failed after reinstalling with a new signing identity: System
   Settings still showed the permissions allowed, but macOS no longer applied them.
   `install.sh` now clears the old grants when the app's signature changes.

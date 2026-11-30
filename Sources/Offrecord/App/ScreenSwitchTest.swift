@@ -17,11 +17,13 @@ enum ScreenSwitchTest {
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         do {
             let content = try await SCShareableContent.excludingDesktopWindows(true, onScreenWindowsOnly: true)
+            let windows = content.windows.filter { $0.windowLayer == 0 && $0.frame.width > 300 && $0.frame.height > 200 }
+            // Prefer a window shaped unlike the display, to exercise fitting it into the frame.
             guard let display = content.displays.first,
-                  let window = content.windows.first(where: { $0.windowLayer == 0 && $0.frame.width > 300 && $0.frame.height > 200
-                      && abs($0.frame.width / $0.frame.height - display.frame.width / display.frame.height) > 0.1 })
+                  let window = windows.first(where: { abs($0.frame.width / $0.frame.height - display.frame.width / display.frame.height) > 0.1 })
+                      ?? windows.first
             else {
-                print("  FAIL no display or suitably shaped window to switch to")
+                print("  FAIL no display or window to switch to")
                 return
             }
             print("== Display \(Int(display.frame.width))x\(Int(display.frame.height)) -> window \(window.owningApplication?.applicationName ?? "?") \(Int(window.frame.width))x\(Int(window.frame.height))")

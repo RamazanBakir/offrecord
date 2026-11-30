@@ -44,6 +44,11 @@ enum Snapshot {
 
     /// `--delete-test <out-dir>`: creates two sessions, deletes one through the UI path, checks the list.
     static func deleteTest(outputDirectory: URL) {
+        // It creates and deletes recordings, so never let it run on the real library.
+        guard UserDefaults.standard.volatileDomain(forName: UserDefaults.argumentDomain)[SessionStore.storagePathKey] != nil else {
+            print("--delete-test needs -storagePath <empty folder>")
+            return
+        }
         NSApplication.shared.setActivationPolicy(.prohibited)
         let model = AppModel.shared
         let store = model.store
