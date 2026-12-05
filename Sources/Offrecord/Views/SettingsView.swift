@@ -8,6 +8,9 @@ struct SettingsView: View {
     @AppStorage(SettingsKeys.useCalendar) private var useCalendar = true
     @AppStorage(SettingsKeys.autoStopOnCallEnd) private var autoStop = true
     @AppStorage(SettingsKeys.voiceProcessing) private var voiceProcessing = true
+    @AppStorage(SettingsKeys.floatingBar) private var floatingBar = FloatingBarMode.background
+    @AppStorage(SettingsKeys.floatingBarCompact) private var compactBar = false
+    @AppStorage(SettingsKeys.menuBarClick) private var menuBarClick = MenuBarClick.toggleRecording
     @Bindable private var localizer = Localizer.shared
     @State private var launchLanguage = Localizer.shared.language
     @State private var launchAtLogin = SMAppService.mainApp.status == .enabled
@@ -48,6 +51,19 @@ struct SettingsView: View {
                     get: { launchAtLogin },
                     set: { setLaunchAtLogin($0) }
                 ))
+            }
+            Section(L("While recording")) {
+                Picker(L("Show the floating bar"), selection: $floatingBar) {
+                    ForEach(FloatingBarMode.allCases) { Text($0.title).tag($0) }
+                }
+                Toggle(L("Small floating bar (time, pause and stop only)"), isOn: $compactBar)
+                    .disabled(floatingBar == .never)
+                Picker(L("Clicking the menu bar icon"), selection: $menuBarClick) {
+                    ForEach(MenuBarClick.allCases) { Text($0.title).tag($0) }
+                }
+                Text(L("The bar can be dragged anywhere and remembers its place. Right-click the menu bar icon for every control."))
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
             }
             Section(L("Storage")) {
                 LabeledContent(L("Folder")) {

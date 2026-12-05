@@ -36,8 +36,23 @@ All notable changes to Offrecord are documented here. The format follows
 - Settings shows the notes engine per language and, when Apple Intelligence is off
   but supports a language you record in, a shortcut to turn it on.
 
+- Floating bar controls: drag it anywhere (the place is remembered), make it smaller
+  (time, pause and stop), hide it for the current recording, or open the live
+  transcript from it. Settings › While recording chooses when it shows.
+- Fuller menu bar menu: recording status, pause, mark, change screen, show or hide the
+  floating bar, recent recordings and Settings. A left click can open this menu
+  instead of starting and stopping (Settings › While recording).
+- Recording controls in the window toolbar on every page while recording, and a
+  record button there when another page is open.
+
 ### Changed
 
+- The floating bar now shows only while Offrecord is in the background by default
+  (the window has the same controls). Choose "Always" in Settings to keep it.
+- The window adapts to small sizes: the live page switches to icon buttons, the start
+  screen drops the shortcut list, and the minimum window size is smaller.
+- Recording details toolbar: rarely used actions moved into a "More" menu.
+- The floating bar's stop button stays red when the bar is not focused.
 - Better notes without Apple Intelligence (always the case for Turkish): filler words
   and stammered repeats ("uh", "we, we, we") are left out, broken-off sentences are
   skipped, to-dos need a concrete commitment ("I'll send…", "we need to update…")

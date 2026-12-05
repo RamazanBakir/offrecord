@@ -16,6 +16,9 @@ struct ContentView: View {
                     if let release = model.updates.available { UpdateBanner(release: release) }
                 }
         }
+        .toolbar {
+            ToolbarItem(placement: .navigation) { RecordingToolbarControls() }
+        }
         .onAppear { model.openWindowAction = openWindow }
         .confirmationDialog(
             L("Move “%@” to the Trash?", model.pendingDelete?.meta.title ?? ""),
@@ -48,6 +51,54 @@ struct ContentView: View {
             TasksView()
         } else {
             StartView()
+        }
+    }
+}
+
+// MARK: - Window toolbar
+
+/// Recording controls in the window toolbar, so a recording can be watched and
+/// controlled from any page. Hidden on the live page, which has its own controls.
+struct RecordingToolbarControls: View {
+    @Environment(AppModel.self) private var model
+
+    private var recorder: RecordingController { model.recorder }
+
+    var body: some View {
+        if recorder.isRecording, !model.isShowingLiveRecording {
+            HStack(spacing: 2) {
+                Button {
+                    model.showLiveRecording()
+                } label: {
+                    TimelineView(.periodic(from: .now, by: 1)) { _ in
+                        HStack(spacing: 6) {
+                            Circle().fill(recorder.isPaused ? .orange : .red).frame(width: 8, height: 8)
+                            Text(recorder.isPaused ? L("Paused") : recorder.elapsed.clockString)
+                                .monospacedDigit()
+                        }
+                    }
+                }
+                .help(L("Show live transcript"))
+                Button {
+                    recorder.togglePause()
+                } label: {
+                    Label(recorder.isPaused ? L("Resume") : L("Pause"), systemImage: recorder.isPaused ? "play.fill" : "pause.fill")
+                }
+                .help(L("Pause / resume (⇧⌘P)"))
+                Button {
+                    model.stop()
+                } label: {
+                    Label(L("Stop"), systemImage: "stop.fill")
+                }
+                .help(L("Stop recording (⌘.)"))
+            }
+        } else if !recorder.isActive, model.selectedSessionID != nil || model.showTasks {
+            Button {
+                model.start()
+            } label: {
+                Label(L("Start recording"), systemImage: "record.circle")
+            }
+            .help(L("Start recording (⌃⌥R)"))
         }
     }
 }
@@ -206,10 +257,21 @@ struct SessionRow: View {
 
 struct StartView: View {
     @Environment(AppModel.self) private var model
-
     var body: some View {
+        // Reads the space offered, not the content size, so overflowing content can't hide the problem.
+        GeometryReader { proxy in
+            content(size: proxy.size)
+                .frame(width: proxy.size.width, height: proxy.size.height)
+        }
+    }
+
+    private func content(size: CGSize) -> some View {
         @Bindable var model = model
-        VStack(spacing: 28) {
+        // Small windows drop the shortcut list and shrink the button.
+        let roomy = size.height >= 600
+        let columns = size.width >= 640 ? 2 : 1
+        let showsLegend = size.height >= (columns == 2 ? 760 : 900)
+        return VStack(spacing: roomy ? 28 : 16) {
             Spacer()
 
             Button {
@@ -218,10 +280,10 @@ struct StartView: View {
                 ZStack {
                     Circle()
                         .fill(.red.gradient)
-                        .frame(width: 104, height: 104)
+                        .frame(width: roomy ? 104 : 76, height: roomy ? 104 : 76)
                         .shadow(color: .red.opacity(0.35), radius: 14, y: 4)
                     Image(systemName: "mic.fill")
-                        .font(.system(size: 40, weight: .semibold))
+                        .font(.system(size: roomy ? 40 : 30, weight: .semibold))
                         .foregroundStyle(.white)
                 }
             }
@@ -233,6 +295,8 @@ struct StartView: View {
                     .font(.title2.weight(.semibold))
                 Text(L("When you stop, the summary, decisions and to-dos are ready."))
                     .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
             }
 
             VStack(spacing: 12) {
@@ -241,11 +305,13 @@ struct StartView: View {
                 }
                 .pickerStyle(.segmented)
                 .labelsHidden()
-                .frame(width: 360)
+                .frame(maxWidth: 360)
 
                 Text(model.mode.hint)
                     .font(.callout)
                     .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
 
                 SpeechLanguagePicker(title: L("Language"), selection: $model.speechLanguage)
                     .pickerStyle(.menu)
@@ -272,10 +338,11 @@ struct StartView: View {
 
             Spacer()
 
-            ShortcutLegend()
-                .padding(.bottom, 12)
+            if showsLegend {
+                ShortcutLegend(columns: columns)
+                    .padding(.bottom, 12)
+            }
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .padding(24)
     }
 }
@@ -308,6 +375,8 @@ struct PermissionCard: View {
 
 /// Every shortcut in one compact block, shown at the bottom of the start screen.
 struct ShortcutLegend: View {
+    var columns = 2
+
     static var items: [(keys: String, action: String)] { [
         ("⌃⌥R", L("Start / stop recording from anywhere")),
         ("⌘.", L("Stop recording")),
@@ -326,10 +395,11 @@ struct ShortcutLegend: View {
                 .font(.caption.weight(.semibold))
                 .foregroundStyle(.secondary)
             Grid(alignment: .leading, horizontalSpacing: 10, verticalSpacing: 6) {
-                ForEach(0..<(Self.items.count + 1) / 2, id: \.self) { row in
+                ForEach(0..<(Self.items.count + columns - 1) / columns, id: \.self) { row in
                     GridRow {
-                        cell(Self.items[row * 2])
-                        if row * 2 + 1 < Self.items.count { cell(Self.items[row * 2 + 1]) }
+                        ForEach(row * columns..<min((row + 1) * columns, Self.items.count), id: \.self) { index in
+                            cell(Self.items[index])
+                        }
                     }
                 }
             }

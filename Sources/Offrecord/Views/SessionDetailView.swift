@@ -54,23 +54,12 @@ struct SessionDetailView: View {
                     Label(L("Share"), systemImage: "square.and.arrow.up")
                 }
                 .help(L("Share notes via Mail, Notes, Messages…"))
-                if record.hasAudio || record.hasScreen {
-                    retranscribeMenu
+                Button {
+                    copyNotes()
+                } label: {
+                    Label(copied ? L("Copied") : L("Copy notes"), systemImage: copied ? "checkmark" : "doc.on.doc")
                 }
-                if !transcript.isEmpty {
-                    Menu {
-                        Button(L("SubRip (.srt)")) { exportSubtitles(.srt) }
-                        Button(L("WebVTT (.vtt)")) { exportSubtitles(.vtt) }
-                    } label: {
-                        Label(L("Export subtitles"), systemImage: "captions.bubble")
-                    }
-                    .help(L("Save the transcript as subtitles for video players and editors"))
-                    Button(action: rewriteNotes) {
-                        Label(L("Rewrite notes"), systemImage: "sparkles")
-                    }
-                    .help(L("Write the notes again from the transcript, e.g. after correcting it"))
-                    .disabled(busy != nil)
-                }
+                .help(L("Copy notes as Markdown"))
                 if record.hasScreen {
                     Button {
                         NSWorkspace.shared.open(record.screenURL)
@@ -79,18 +68,7 @@ struct SessionDetailView: View {
                     }
                     .help(L("Open screen recording"))
                 }
-                Button {
-                    copyNotes()
-                } label: {
-                    Label(copied ? L("Copied") : L("Copy notes"), systemImage: copied ? "checkmark" : "doc.on.doc")
-                }
-                .help(L("Copy notes as Markdown"))
-                Button {
-                    NSWorkspace.shared.activateFileViewerSelecting([record.folder])
-                } label: {
-                    Label(L("Show in Finder"), systemImage: "folder")
-                }
-                .help(L("Show in Finder"))
+                moreMenu
                 Button {
                     player.stop()
                     model.pendingDelete = record
@@ -108,6 +86,38 @@ struct SessionDetailView: View {
         .sheet(item: $editing) { segment in
             LineEditor(text: segment.text) { apply(.text(segment.id, $0)) }
         }
+    }
+
+    /// Less frequent actions, kept out of the toolbar so it fits narrow windows.
+    private var moreMenu: some View {
+        Menu {
+            if !transcript.isEmpty {
+                Button(action: rewriteNotes) {
+                    Label(L("Rewrite notes"), systemImage: "sparkles")
+                }
+                .disabled(busy != nil)
+            }
+            if record.hasAudio || record.hasScreen {
+                retranscribeMenu
+            }
+            if !transcript.isEmpty {
+                Menu {
+                    Button(L("SubRip (.srt)")) { exportSubtitles(.srt) }
+                    Button(L("WebVTT (.vtt)")) { exportSubtitles(.vtt) }
+                } label: {
+                    Label(L("Export subtitles"), systemImage: "captions.bubble")
+                }
+            }
+            Divider()
+            Button {
+                NSWorkspace.shared.activateFileViewerSelecting([record.folder])
+            } label: {
+                Label(L("Show in Finder"), systemImage: "folder")
+            }
+        } label: {
+            Label(L("More"), systemImage: "ellipsis.circle")
+        }
+        .help(L("Rewrite notes, transcribe again, export subtitles…"))
     }
 
     /// Transcribe the recording again, detecting the language or in a chosen one.

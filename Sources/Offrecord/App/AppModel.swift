@@ -17,6 +17,10 @@ enum SettingsKeys {
     static let useCalendar = "useCalendar"
     static let voiceProcessing = "voiceProcessing"
     static let autoStopOnCallEnd = "autoStopOnCallEnd"
+    static let floatingBar = "floatingBar"
+    static let floatingBarCompact = "floatingBarCompact"
+    static let floatingBarPosition = "floatingBarPosition"
+    static let menuBarClick = "menuBarClick"
 
     /// Transcription language when none was chosen: the system language
     /// (read from global preferences, since the app's own AppleLanguages follows the UI language).
@@ -80,6 +84,31 @@ final class AppModel {
 
     var showTasks = false
 
+    /// Hidden from its close button; only for the current recording.
+    var floatingBarHidden = false
+
+    /// True when the main window shows the live recording page.
+    var isShowingLiveRecording: Bool {
+        recorder.isActive && selectedSessionID == nil
+    }
+
+    /// Brings the main window forward on the live recording page.
+    func showLiveRecording() {
+        selectedSessionID = nil
+        showTasks = false
+        openMainWindow()
+    }
+
+    func openRecording(_ id: UUID) {
+        selectedSessionID = id
+        openMainWindow()
+    }
+
+    func openAppSettings() {
+        NSApp.activate()
+        NSApp.sendAction(Selector(("showSettingsWindow:")), to: nil, from: nil)
+    }
+
     /// Finishes recordings interrupted by a crash or shutdown: rebuilds the audio
     /// from the crash-safe CAF files and writes notes from the autosaved transcript.
     func recoverUnfinished() {
@@ -132,6 +161,7 @@ final class AppModel {
     func start(_ requested: RecordMode? = nil) {
         guard !recorder.isActive, !isChoosingScreen else { return }
         if let requested { mode = requested }
+        floatingBarHidden = false
         let (kind, options) = mode.options(recordScreen: recordScreen)
         selectedSessionID = nil
 

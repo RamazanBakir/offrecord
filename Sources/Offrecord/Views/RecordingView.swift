@@ -5,8 +5,11 @@ struct RecordingView: View {
     @Environment(AppModel.self) private var model
     @State private var noteText = ""
     @FocusState private var noteFocused: Bool
+    @State private var width: CGFloat = 900
 
     private var recorder: RecordingController { model.recorder }
+    /// Below this the header shows icons only and the shortcut hints are dropped.
+    private var narrow: Bool { width < 720 }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -21,6 +24,7 @@ struct RecordingView: View {
             }
         }
         .onAppear { noteFocused = true }
+        .onGeometryChange(for: CGFloat.self, of: \.size.width) { width = $0 }
     }
 
     private var header: some View {
@@ -35,16 +39,20 @@ struct RecordingView: View {
                 }
                 LevelBars(levels: recorder.levels, hasRemote: recorder.meta?.options.systemAudio == true)
             }
-            Text(recorder.meta?.title ?? "")
-                .foregroundStyle(.secondary)
-                .lineLimit(1)
-            Spacer()
+            if !narrow {
+                Text(recorder.meta?.title ?? "")
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                    .layoutPriority(-1)
+            }
+            Spacer(minLength: 0)
             if recorder.canChangeScreen {
                 Button {
                     model.changeScreen()
                 } label: {
                     Label(L("Change screen"), systemImage: "rectangle.on.rectangle")
                 }
+                .labelStyle(narrow ? AnyLabelStyle(.iconOnly) : AnyLabelStyle(.titleAndIcon))
                 .controlSize(.large)
                 .disabled(model.isChoosingScreen)
                 .help(L("Record another display or window from now on"))
@@ -55,20 +63,22 @@ struct RecordingView: View {
                 } label: {
                     Label(recorder.isPaused ? L("Resume") : L("Pause"), systemImage: recorder.isPaused ? "play.fill" : "pause.fill")
                 }
+                .labelStyle(narrow ? AnyLabelStyle(.iconOnly) : AnyLabelStyle(.titleAndIcon))
                 .controlSize(.large)
                 .help(L("Pause / resume (⇧⌘P)"))
                 Button {
                     model.stop()
                 } label: {
                     Label(L("Stop"), systemImage: "stop.fill")
-                        .padding(.horizontal, 6)
+                        .padding(.horizontal, narrow ? 0 : 6)
                 }
                 .buttonStyle(.borderedProminent)
                 .tint(.red)
                 .controlSize(.large)
+                .help(L("Stop recording (⌘.)"))
             }
         }
-        .padding(.horizontal, 20)
+        .padding(.horizontal, narrow ? 14 : 20)
         .padding(.vertical, 14)
     }
 
@@ -120,7 +130,7 @@ struct RecordingView: View {
                     }
                     Color.clear.frame(height: 1).id("bottom")
                 }
-                .padding(20)
+                .padding(narrow ? 14 : 20)
                 .frame(maxWidth: 760, alignment: .leading)
                 .frame(maxWidth: .infinity)
             }
@@ -151,6 +161,15 @@ struct RecordingView: View {
             }
             .buttonStyle(.borderless)
             .help(L("Mark this moment as important (⌘B)"))
+            if !narrow {
+                shortcutHints
+            }
+        }
+        .padding(.horizontal, narrow ? 14 : 20)
+        .padding(.vertical, 14)
+    }
+
+    private var shortcutHints: some View {
             HStack(spacing: 6) {
                 KeyCap("⌘B")
                 Text(L("mark")).font(.caption).foregroundStyle(.secondary)
@@ -160,9 +179,6 @@ struct RecordingView: View {
                 Text(L("anywhere")).font(.caption).foregroundStyle(.secondary)
             }
             .padding(.leading, 8)
-        }
-        .padding(.horizontal, 20)
-        .padding(.vertical, 14)
     }
 
     private var items: [TimelineItem] {
@@ -188,6 +204,17 @@ enum TimelineItem: Identifiable {
         case .note(let n): n.at
         }
     }
+}
+
+/// Lets a view switch label styles at runtime.
+struct AnyLabelStyle: LabelStyle {
+    private let make: (Configuration) -> AnyView
+
+    init<S: LabelStyle>(_ style: S) {
+        make = { AnyView(style.makeBody(configuration: $0)) }
+    }
+
+    func makeBody(configuration: Configuration) -> some View { make(configuration) }
 }
 
 struct SegmentRow: View {

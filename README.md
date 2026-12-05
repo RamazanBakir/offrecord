@@ -60,8 +60,9 @@ Fireflies, Fathom or Granola.
 - 🛟 **Crash-safe**: if the app or your Mac stops mid-meeting, the recording is
   recovered on the next launch.
 - 🔍 **Full-text search** across titles, notes and transcripts.
-- ⌨️ **Global shortcut** (⌃⌥R), a menu bar icon and a floating recording bar that
-  stays on top of every app.
+- ⌨️ **Global shortcut** (⌃⌥R), a menu bar menu and a floating recording bar that
+  stays on top of every app. Drag the bar anywhere, shrink it to time and stop, or hide
+  it; by default it only shows while Offrecord itself is in the background.
 - 📄 **Plain files**: every meeting is a folder with `audio.m4a`, a Markdown
   `notes.md` and JSON. Share it, sync it, or open it in any editor.
 - 🌍 **English and Turkish interface**, switchable in Settings.

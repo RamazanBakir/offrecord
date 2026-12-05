@@ -40,6 +40,9 @@ enum Entry {
         } else if args.contains("--transcript-test") {
             MainActor.assumeIsolated { TranscriptCleanupTest.run() }
             exit(0)
+        } else if args.contains("--floating-bar-test") {
+            MainActor.assumeIsolated { FloatingBarTest.run() }
+            exit(0)
         } else if args.contains("--detector-test") {
             MainActor.assumeIsolated { DetectorTest.run() }
             exit(0)

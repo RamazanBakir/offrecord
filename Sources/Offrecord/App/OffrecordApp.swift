@@ -10,7 +10,7 @@ struct OffrecordApp: App {
             ContentView()
                 .environment(model)
                 .environment(\.locale, Localizer.shared.language.locale)
-                .frame(minWidth: 760, minHeight: 520)
+                .frame(minWidth: 620, minHeight: 460)
         }
         .commands {
             CommandGroup(replacing: .newItem) {
@@ -27,6 +27,8 @@ struct OffrecordApp: App {
                 Button(L("Mark important moment")) { model.recorder.addBookmark() }
                     .keyboardShortcut("b")
                     .disabled(!model.recorder.isRecording)
+                Button(model.floatingBarHidden ? L("Show floating bar") : L("Hide floating bar")) { model.floatingBarHidden.toggle() }
+                    .disabled(!model.recorder.isActive)
                 Divider()
                 Button(L("Open audio/video file…")) { openFile() }
                     .keyboardShortcut("o")

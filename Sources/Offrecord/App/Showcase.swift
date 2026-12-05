@@ -34,10 +34,30 @@ enum Showcase {
         render(window(TasksView()), name: "tasks", to: outputDirectory)
         model.showTasks = false
         render(window(StartView()), name: "start", to: outputDirectory)
+        let narrow = args.contains("--narrow")
+        let small = NSSize(width: 680, height: 480)
+        if narrow {
+            render(window(StartView()), name: "start-narrow", size: small, to: outputDirectory)
+            render(window(SessionDetailView(record: record)), name: "detail-narrow", size: small, to: outputDirectory)
+        }
         model.recorder.loadPreviewState()
         render(window(RecordingView()), name: "recording", to: outputDirectory)
-        render(RecordingPill().environment(model).frame(width: 560, height: 52).padding(14), name: "pill", size: NSSize(width: 588, height: 80), to: outputDirectory)
+        if narrow { render(window(RecordingView()), name: "recording-narrow", size: small, to: outputDirectory) }
+        render(RecordingPill().environment(model).frame(width: RecordingPanel.fullWidth, height: RecordingPanel.height).padding(14),
+               name: "pill", size: NSSize(width: RecordingPanel.fullWidth + 28, height: 80), to: outputDirectory)
+        if narrow { renderCompactPill(to: outputDirectory) }
         print("showcase written to \(outputDirectory.path)")
+    }
+
+    private static var args: [String] { CommandLine.arguments }
+
+    private static func renderCompactPill(to directory: URL) {
+        let defaults = UserDefaults.standard
+        let previous = defaults.object(forKey: SettingsKeys.floatingBarCompact)
+        defaults.set(true, forKey: SettingsKeys.floatingBarCompact)
+        render(RecordingPill().environment(AppModel.shared).frame(width: RecordingPanel.compactWidth, height: RecordingPanel.height).padding(14),
+               name: "pill-compact", size: NSSize(width: RecordingPanel.compactWidth + 28, height: 80), to: directory)
+        defaults.set(previous, forKey: SettingsKeys.floatingBarCompact)
     }
 
     // MARK: Sample data
